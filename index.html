@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PICT Timetable Admin</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PICT Timetable Admin</h1>
+      <div class="muted" id="authStatus">Not signed in</div>
+    </div>
+    <div class="row">
+      <button id="signOutBtn" class="secondary hidden">Sign out</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="globalNotice" class="status-bar hidden"></div>
+
+    <!-- Login Card -->
+    <div id="loginCard" class="card">
+      <h2>Admin / Class Rep Sign In</h2>
+      <p class="muted">Sign in with your Firebase Auth account (must be listed in <code>admins</code> or <code>class_reps</code> in Firestore).</p>
+      <details style="margin-bottom: 12px;">
+        <summary style="cursor:pointer;color:var(--primary);">Firebase Web Config (if not hardcoded in firebase-config.js)</summary>
+        <div class="row" style="margin-top:8px;">
+          <div class="col"><label>apiKey</label><input id="cfgApiKey" placeholder="AIza..." /></div>
+          <div class="col"><label>authDomain</label><input id="cfgAuthDomain" placeholder="project.firebaseapp.com" /></div>
+          <div class="col"><label>projectId</label><input id="cfgProjectId" placeholder="project-id" /></div>
+          <div class="col"><label>appId</label><input id="cfgAppId" placeholder="1:..." /></div>
+        </div>
+        <button id="saveCfgBtn" class="secondary" style="margin-top:8px;">Save Config</button>
+      </details>
+
+      <div class="row">
+        <div class="col"><label>Email</label><input id="loginEmail" type="email" placeholder="admin@example.com" /></div>
+        <div class="col"><label>Password</label><input id="loginPass" type="password" placeholder="••••••••" /></div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button id="emailLoginBtn">Sign in with Email</button>
+        <button id="googleLoginBtn" class="secondary">Sign in with Google</button>
+      </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="dashboard" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="timetableTab">Timetable</button>
+        <button class="tab" data-tab="calendarTab">Calendar</button>
+        <button class="tab" data-tab="teachersTab">Teacher Offices</button>
+        <button class="tab" data-tab="changelogTab">Change Log &amp; Rollback</button>
+        <button class="tab" data-tab="announcementsTab">Announcements</button>
+        <button class="tab" data-tab="assignmentsTab">Class Assignments</button>
+        <button class="tab" data-tab="resourcesTab">Shared Resources</button>
+      </div>
+
+      <!-- 1. Timetable Tab -->
+      <section id="timetableTab" class="card tab-panel">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Division Timetable Editor</h2>
+          <span class="badge" id="currentMetaBadge">Version: loading...</span>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <div class="col">
+            <label>Division (1-13)</label>
+            <select id="divSelect"></select>
+          </div>
+          <div class="col">
+            <label>Change Note (required for publish)</label>
+            <input id="ttChangeNote" placeholder="e.g. Updated FY-8 Tuesday room to F1-207" />
+          </div>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <button id="loadDivBtn" class="secondary">Reload from Firestore</button>
+          <button id="validateDivBtn" class="secondary">Validate &amp; Preview</button>
+          <button id="publishDivBtn">Publish Division Update</button>
+        </div>
+        <label>Division Raw Timetable Text (D, T, G, LT, and MON..FRI slot lines)</label>
+        <textarea id="divRawText" style="min-height:260px;"></textarea>
+        <div id="ttPreviewBox" class="status-bar hidden" style="margin-top:10px;"></div>
+      </section>
+
+      <!-- 2. Calendar Tab -->
+      <section id="calendarTab" class="card tab-panel hidden">
+        <h2>Academic Calendar</h2>
+        <div class="row" style="margin-bottom:10px;">
+          <div class="col"><label>First Day (YYYY-MM-DD)</label><input id="calFirstDay" value="2026-09-21" /></div>
+          <div class="col"><label>Last Day (YYYY-MM-DD)</label><input id="calLastDay" value="2026-12-24" /></div>
+          <div class="col"><label>Change Note</label><input id="calChangeNote" placeholder="e.g. Added holiday" /></div>
+        </div>
+        <label>Events JSON Array ([{title, start, end, effect: INFO|NO_CLASSES|EXAMS, onDay}])</label>
+        <textarea id="calEventsJson"></textarea>
+        <div class="row" style="margin-top:10px;">
+          <button id="loadCalBtn" class="secondary">Reload Calendar</button>
+          <button id="saveCalBtn">Publish Calendar</button>
+        </div>
+      </section>
+
+      <!-- 3. Teacher Offices Tab -->
+      <section id="teachersTab" class="card tab-panel hidden">
+        <h2>Teacher Offices</h2>
+        <p class="muted">JSON object mapping teacher initials to office/cabin room, e.g. <code>{"AMK": "F1-104"}</code>.</p>
+        <label>Offices JSON</label>
+        <textarea id="officesJson">{}</textarea>
+        <div class="row" style="margin-top:10px;">
+          <button id="loadOfficesBtn" class="secondary">Reload Offices</button>
+          <button id="saveOfficesBtn">Publish Teacher Offices</button>
+        </div>
+      </section>
+
+      <!-- 4. Changelog & Rollback Tab -->
+      <section id="changelogTab" class="card tab-panel hidden">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Change Log &amp; Rollback</h2>
+          <button id="loadChangelogBtn" class="secondary">Refresh</button>
+        </div>
+        <table>
+          <thead><tr><th>Version</th><th>Scope</th><th>Change Note</th><th>By</th><th>Action</th></tr></thead>
+          <tbody id="changelogBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 5. Announcements Tab -->
+      <section id="announcementsTab" class="card tab-panel hidden">
+        <h2>Publish Announcement</h2>
+        <div class="row">
+          <div class="col"><label>Title</label><input id="annTitle" maxlength="120" /></div>
+          <div class="col">
+            <label>Priority</label>
+            <select id="annPriority">
+              <option value="normal">Normal</option>
+              <option value="important">Important</option>
+              <option value="urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>Target</label>
+            <select id="annTargetType">
+              <option value="all">Everyone</option>
+              <option value="division">Division (1-13)</option>
+              <option value="batch">Batch (e.g. B8)</option>
+            </select>
+          </div>
+          <div class="col"><label>Target Value</label><input id="annTargetValue" placeholder="8 or B8 (blank for all)" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="col"><label>Optional Link</label><input id="annLink" placeholder="https://..." /></div>
+          <div class="col"><label>Start Date/Time</label><input id="annStart" type="datetime-local" /></div>
+          <div class="col"><label>End Date/Time</label><input id="annEnd" type="datetime-local" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <label><input id="annPopup" type="checkbox" style="width:auto;" /> Show as pop-up on app start</label>
+          <label><input id="annRequired" type="checkbox" style="width:auto;" /> Required acknowledgement</label>
+        </div>
+        <label style="margin-top:8px;">Body</label>
+        <textarea id="annBody" style="min-height:80px;"></textarea>
+        <button id="publishAnnBtn" style="margin-top:10px;">Publish Announcement</button>
+        <h3 style="margin-top:18px;">Recent Announcements</h3>
+        <table>
+          <thead><tr><th>Title</th><th>Priority</th><th>Target</th><th>Popup</th><th>Action</th></tr></thead>
+          <tbody id="annListBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 6. Class Assignments Tab -->
+      <section id="assignmentsTab" class="card tab-panel hidden">
+        <h2>Class-Wide Assignments</h2>
+        <div class="row">
+          <div class="col"><label>Title</label><input id="asgTitle" maxlength="120" /></div>
+          <div class="col"><label>Subject Code</label><input id="asgSubject" placeholder="LAC, CPPS, EG..." maxlength="16" /></div>
+          <div class="col"><label>Deadline</label><input id="asgDeadline" type="datetime-local" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="col">
+            <label>Target</label>
+            <select id="asgTargetType">
+              <option value="division">Division (1-13)</option>
+              <option value="batch">Batch (e.g. B8)</option>
+              <option value="all">Everyone</option>
+            </select>
+          </div>
+          <div class="col"><label>Target Value</label><input id="asgTargetValue" placeholder="8 or B8" /></div>
+          <div class="col"><label>Description</label><input id="asgDesc" placeholder="Submission instructions..." /></div>
+        </div>
+        <button id="publishAsgBtn" style="margin-top:10px;">Publish Assignment</button>
+        <h3 style="margin-top:18px;">Published Assignments</h3>
+        <table>
+          <thead><tr><th>Title</th><th>Subject</th><th>Target</th><th>Deadline</th><th>Action</th></tr></thead>
+          <tbody id="asgListBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 7. Shared Resources Tab -->
+      <section id="resourcesTab" class="card tab-panel hidden">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Shared Resources Moderation</h2>
+          <button id="loadResBtn" class="secondary">Refresh</button>
+        </div>
+        <table>
+          <thead><tr><th>Subject</th><th>Type</th><th>Title &amp; Content</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="resListBody"></tbody>
+        </table>
+        <h3 style="margin-top:18px;">Reported Resources</h3>
+        <table>
+          <thead><tr><th>Resource ID</th><th>Reason</th><th>Action</th></tr></thead>
+          <tbody id="reportsListBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
