@@ -93,14 +93,29 @@ if (!cfg.apiKey || !cfg.projectId) {
       $("signOutBtn").classList.add("hidden");
       return;
     }
-    const adminSnap = await getDoc(doc(db, "admins", user.uid)).catch(() => null);
-    const crSnap = await getDoc(doc(db, "class_reps", user.uid)).catch(() => null);
+    let adminSnap = null;
+    let crSnap = null;
+    let roleErr = null;
+    try {
+      adminSnap = await getDoc(doc(db, "admins", user.uid));
+    } catch (e) {
+      roleErr = e;
+    }
+    try {
+      crSnap = await getDoc(doc(db, "class_reps", user.uid));
+    } catch (e) {
+      if (!roleErr) roleErr = e;
+    }
+
     isAdminUser = !!(adminSnap?.exists() && adminSnap.data().active === true);
     isClassRepUser = !!(crSnap?.exists() && crSnap.data().active === true);
 
     if (!isAdminUser && !isClassRepUser) {
-      $("authStatus").textContent = `Signed in as ${user.email} (no admin/CR role)`;
-      notice("Your UID is not active in admins or class_reps in Firestore.", true);
+      $("authStatus").textContent = `Signed in as ${user.email} (UID: ${user.uid})`;
+      const detail = roleErr
+        ? `Firestore read error: ${roleErr.message}`
+        : `Add Firestore doc admins/${user.uid} with field active = true (boolean).`;
+      notice(`No active admin/CR role for UID ${user.uid}. ${detail}`, true);
       $("signOutBtn").classList.remove("hidden");
       return;
     }
