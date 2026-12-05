@@ -63,6 +63,33 @@
           <h2>Division Timetable Editor</h2>
           <span class="badge" id="currentMetaBadge">Version: loading...</span>
         </div>
+
+        <!-- Quick Actions: Seed, Excel CSV, AI File -->
+        <div class="card" style="background:var(--surface2);margin-top:10px;">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>Excel &amp; AI Bulk Tools</strong>
+              <div class="muted">Edit in Excel (.csv), or export/import a single <code>.json</code> file updated by AI (ChatGPT / Antigravity).</div>
+            </div>
+            <div class="row">
+              <button id="seedAllBtn" class="secondary" title="Upload all 13 bundled divisions to Firestore">Seed All 13 Divisions</button>
+              <button id="exportAllJsonBtn" class="secondary">Export All (.json)</button>
+              <label style="margin:0;cursor:pointer;">
+                <span class="tab" style="display:inline-block;padding:8px 12px;">Import AI File (.json/.txt)</span>
+                <input id="importAiFile" type="file" accept=".json,.txt" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div id="bulkImportPreview" class="status-bar hidden" style="margin-top:10px;">
+            <div id="bulkImportMsg"></div>
+            <div class="row" style="margin-top:8px;">
+              <input id="bulkChangeNote" placeholder="Change note for bulk update (e.g. Updated Sem I rooms via AI)" style="flex:1;" />
+              <button id="publishBulkBtn" class="success">Publish Bulk Update</button>
+              <button id="cancelBulkBtn" class="secondary">Cancel</button>
+            </div>
+          </div>
+        </div>
+
         <div class="row" style="margin-bottom:12px;">
           <div class="col">
             <label>Division (1-13)</label>
@@ -73,13 +100,56 @@
             <input id="ttChangeNote" placeholder="e.g. Updated FY-8 Tuesday room to F1-207" />
           </div>
         </div>
-        <div class="row" style="margin-bottom:10px;">
+        <div class="row" style="margin-bottom:12px;">
           <button id="loadDivBtn" class="secondary">Reload from Firestore</button>
-          <button id="validateDivBtn" class="secondary">Validate &amp; Preview</button>
+          <button id="loadBundledDivBtn" class="secondary">Load Bundled Default</button>
+          <button id="exportCsvBtn" class="secondary">Export Excel (.csv)</button>
+          <label style="margin:0;cursor:pointer;">
+            <span class="tab" style="display:inline-block;padding:8px 12px;">Import Excel (.csv)</span>
+            <input id="importCsvFile" type="file" accept=".csv" class="hidden" />
+          </label>
+          <button id="validateDivBtn" class="secondary">Validate</button>
           <button id="publishDivBtn">Publish Division Update</button>
         </div>
-        <label>Division Raw Timetable Text (D, T, G, LT, and MON..FRI slot lines)</label>
-        <textarea id="divRawText" style="min-height:260px;"></textarea>
+
+        <!-- Visual Slot Editor -->
+        <div class="card" style="background:var(--surface2);">
+          <h3 style="margin-top:0;">Visual Slot Editor</h3>
+          <div class="row">
+            <div style="width:100px;">
+              <label>Day</label>
+              <select id="slotDay">
+                <option value="MON">MON</option><option value="TUE">TUE</option>
+                <option value="WED">WED</option><option value="THU">THU</option>
+                <option value="FRI">FRI</option>
+              </select>
+            </div>
+            <div style="width:110px;"><label>Start (HH:MM)</label><input id="slotStart" value="09:00" /></div>
+            <div style="width:110px;"><label>End (HH:MM)</label><input id="slotEnd" value="10:00" /></div>
+            <div style="width:130px;">
+              <label>Type</label>
+              <select id="slotType">
+                <option value="L">Lecture (L)</option>
+                <option value="B">Lab Block (B)</option>
+                <option value="O">Office Hour (O)</option>
+                <option value="S">Sports (S)</option>
+              </select>
+            </div>
+            <div class="col"><label>Subject / Batches (e.g. LAC or A:CPPS B:FAB C:LIB)</label><input id="slotPayload" placeholder="LAC" /></div>
+            <div style="width:130px;"><label>Room (for L)</label><input id="slotRoom" placeholder="F1 503" /></div>
+            <div style="align-self:flex-end;"><button id="addSlotBtn">Add Slot</button></div>
+          </div>
+
+          <table>
+            <thead><tr><th>Day</th><th>Time</th><th>Type</th><th>Subject / Batches</th><th>Room</th><th>Action</th></tr></thead>
+            <tbody id="slotsTableBody"></tbody>
+          </table>
+        </div>
+
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer;color:var(--primary);">Advanced: Raw Timetable Text (D, T, G, LT, and slot lines)</summary>
+          <textarea id="divRawText" style="min-height:240px;margin-top:8px;"></textarea>
+        </details>
         <div id="ttPreviewBox" class="status-bar hidden" style="margin-top:10px;"></div>
       </section>
 

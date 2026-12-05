@@ -6,6 +6,7 @@ import {
   getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, getDocs, query, orderBy, limit, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { DEFAULT_FIREBASE_CONFIG } from "./firebase-config.js";
+import { BUNDLED_DIVISIONS } from "./bundled_seed.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -163,8 +164,246 @@ if (!cfg.apiKey || !cfg.projectId) {
   async function loadDivision() {
     const id = $("divSelect").value;
     const snap = await getDoc(doc(db, "timetable_divisions", id));
-    $("divRawText").value = snap.exists() ? (snap.data().rawText || "") : "";
+    const text = (snap.exists() && snap.data().rawText) ? snap.data().rawText : (BUNDLED_DIVISIONS[id] || "");
+    $("divRawText").value = text;
+    renderSlotsTable();
   }
+
+  function parseSlotsFromRaw(raw) {
+    const days = new Set(["MON", "TUE", "WED", "THU", "FRI"]);
+    const headers = [];
+    const slots = [];
+    for (const line of raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+      const parts = line.split(/\s+/);
+      if (days.has(parts[0]) && parts.length >= 4) {
+        const day = parts[0];
+        const start = parts[1].slice(0, 2) + ":" + parts[1].slice(2, 4);
+        const end = parts[2].slice(0, 2) + ":" + parts[2].slice(2, 4);
+        const type = parts[3];
+        const rest = parts.slice(4).join(" ");
+        let subject = rest;
+        let room = "";
+        if (type === "L") {
+          const sp = rest.indexOf(" ");
+          if (sp > 0) {
+            subject = rest.slice(0, sp);
+            room = rest.slice(sp + 1);
+          }
+        }
+        slots.push({ day, start, end, type, subject, room });
+      } else {
+        headers.push(line);
+      }
+    }
+    return { headers, slots };
+  }
+
+  function buildRawFromSlots(headers, slots) {
+    const dayOrder = { MON: 0, TUE: 1, WED: 2, THU: 3, FRI: 4 };
+    const sorted = [...slots].sort((a, b) => (dayOrder[a.day] - dayOrder[b.day]) || a.start.localeCompare(b.start));
+    const lines = [...headers];
+    for (const s of sorted) {
+      const st = s.start.replace(":", "");
+      const en = s.end.replace(":", "");
+      if (s.type === "S") lines.push(`${s.day} ${st} ${en} S`);
+      else if (s.type === "L") lines.push(`${s.day} ${st} ${en} L ${s.subject}${s.room ? " " + s.room : ""}`);
+      else lines.push(`${s.day} ${st} ${en} ${s.type} ${s.subject}`.trim());
+    }
+    return lines.join("\n");
+  }
+
+  function renderSlotsTable() {
+    const { headers, slots } = parseSlotsFromRaw($("divRawText").value);
+    const body = $("slotsTableBody");
+    body.innerHTML = "";
+    slots.forEach((s, idx) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>${s.day}</td><td>${s.start} – ${s.end}</td><td><span class="badge">${s.type}</span></td><td>${s.subject || "-"}</td><td>${s.room || "-"}</td><td></td>`;
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Remove";
+      del.onclick = () => {
+        slots.splice(idx, 1);
+        $("divRawText").value = buildRawFromSlots(headers, slots);
+        renderSlotsTable();
+      };
+      tr.lastChild.appendChild(del);
+      body.appendChild(tr);
+    });
+  }
+
+  $("divRawText").addEventListener("input", renderSlotsTable);
+
+  $("addSlotBtn").addEventListener("click", () => {
+    const { headers, slots } = parseSlotsFromRaw($("divRawText").value);
+    const start = $("slotStart").value.trim();
+    const end = $("slotEnd").value.trim();
+    if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end) {
+      return notice("Enter valid HH:MM start and end times (start < end).", true);
+    }
+    slots.push({
+      day: $("slotDay").value,
+      start,
+      end,
+      type: $("slotType").value,
+      subject: $("slotPayload").value.trim(),
+      room: $("slotRoom").value.trim()
+    });
+    $("divRawText").value = buildRawFromSlots(headers, slots);
+    renderSlotsTable();
+    $("slotPayload").value = "";
+    $("slotRoom").value = "";
+  });
+
+  $("loadBundledDivBtn").addEventListener("click", () => {
+    const id = $("divSelect").value;
+    $("divRawText").value = BUNDLED_DIVISIONS[id] || "";
+    renderSlotsTable();
+    notice(`Loaded bundled default for FY-${id} (not yet published).`);
+  });
+
+  // Excel CSV Export & Import
+  $("exportCsvBtn").addEventListener("click", () => {
+    const id = $("divSelect").value;
+    const { slots } = parseSlotsFromRaw($("divRawText").value);
+    const rows = [["Day", "Start", "End", "Type", "SubjectOrBatches", "Room"]];
+    for (const s of slots) {
+      rows.push([s.day, s.start, s.end, s.type, s.subject, s.room].map((v) => `"${String(v || "").replace(/"/g, '""')}"`));
+    }
+    const csv = rows.map((r) => r.join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `FY-${id}_timetable.csv`;
+    a.click();
+  });
+
+  $("importCsvFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const { headers } = parseSlotsFromRaw($("divRawText").value);
+    const newSlots = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (i === 0 && lines[i].toLowerCase().startsWith("day,")) continue;
+      const cols = lines[i].match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g)?.map((c) => c.replace(/^"|"$/g, "").replace(/""/g, '"').trim()) || lines[i].split(",").map((c) => c.trim());
+      if (cols.length < 4) continue;
+      newSlots.push({
+        day: cols[0].toUpperCase(),
+        start: cols[1],
+        end: cols[2],
+        type: cols[3].toUpperCase(),
+        subject: cols[4] || "",
+        room: cols[5] || ""
+      });
+    }
+    $("divRawText").value = buildRawFromSlots(headers, newSlots);
+    renderSlotsTable();
+    notice(`Imported ${newSlots.length} slots from ${file.name}. Review and click Publish Division Update.`);
+    e.target.value = "";
+  });
+
+  // Seed all 13 divisions from bundled
+  $("seedAllBtn").addEventListener("click", async () => {
+    if (!confirm("Upload all 13 bundled divisions (FY-1 to FY-13) to Firestore? This will overwrite any existing division docs.")) return;
+    const nextVer = currentVersion + 1;
+    const note = "Initial seed from bundled timetable";
+    for (let id = 1; id <= 13; id++) {
+      await setDoc(doc(db, "timetable_divisions", String(id)), {
+        id, version: nextVer, rawText: BUNDLED_DIVISIONS[String(id)], changeNote: note, updatedAt: serverTimestamp()
+      });
+    }
+    await setDoc(doc(db, "timetable", "meta"), {
+      version: nextVer, changeNote: note, updatedBy: auth.currentUser.email, updatedAt: serverTimestamp()
+    });
+    await refreshMeta();
+    await loadDivision();
+    notice(`Seeded all 13 divisions as v${nextVer}!`);
+  });
+
+  // Export all 13 divisions as JSON for AI / ChatGPT
+  $("exportAllJsonBtn").addEventListener("click", async () => {
+    const out = {};
+    for (let id = 1; id <= 13; id++) {
+      const snap = await getDoc(doc(db, "timetable_divisions", String(id)));
+      out[String(id)] = (snap.exists() && snap.data().rawText) ? snap.data().rawText : BUNDLED_DIVISIONS[String(id)];
+    }
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "pict_timetable_all.json";
+    a.click();
+  });
+
+  // Bulk AI file import (.json or .txt)
+  let pendingBulkDivs = null;
+  $("importAiFile").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    try {
+      const parsed = {};
+      if (file.name.endsWith(".json")) {
+        const obj = JSON.parse(text);
+        for (const [k, v] of Object.entries(obj)) {
+          const id = Number(k);
+          if (id >= 1 && id <= 13 && typeof v === "string") {
+            const err = validateDivisionText(v, id);
+            if (err) throw new Error(`FY-${id}: ${err}`);
+            parsed[String(id)] = v.trim();
+          }
+        }
+      } else {
+        const id = Number($("divSelect").value);
+        const err = validateDivisionText(text, id);
+        if (err) throw new Error(err);
+        parsed[String(id)] = text.trim();
+      }
+      const keys = Object.keys(parsed);
+      if (keys.length === 0) throw new Error("No valid division entries (1-13) found in file.");
+      pendingBulkDivs = parsed;
+      $("bulkImportMsg").textContent = `Validated ${keys.length} division(s) from ${file.name}: FY-${keys.join(", FY-")}`;
+      $("bulkImportPreview").classList.remove("hidden");
+    } catch (err) {
+      notice(`Import failed: ${err.message}`, true);
+    }
+    e.target.value = "";
+  });
+
+  $("cancelBulkBtn").addEventListener("click", () => {
+    pendingBulkDivs = null;
+    $("bulkImportPreview").classList.add("hidden");
+  });
+
+  $("publishBulkBtn").addEventListener("click", async () => {
+    if (!pendingBulkDivs) return;
+    const note = $("bulkChangeNote").value.trim() || "Bulk timetable update";
+    const nextVer = currentVersion + 1;
+    const keys = Object.keys(pendingBulkDivs);
+    for (const k of keys) {
+      await setDoc(doc(db, "timetable_divisions", k), {
+        id: Number(k), version: nextVer, rawText: pendingBulkDivs[k], changeNote: note, updatedAt: serverTimestamp()
+      });
+    }
+    await setDoc(doc(db, "timetable", "meta"), {
+      version: nextVer, changeNote: note, updatedBy: auth.currentUser.email, updatedAt: serverTimestamp()
+    });
+    await addDoc(collection(db, "timetable_changelog"), {
+      version: nextVer,
+      scope: `Bulk (${keys.map((k) => "FY-" + k).join(", ")})`,
+      changeNote: note,
+      updatedBy: auth.currentUser.email,
+      updatedAt: serverTimestamp(),
+      snapshot: { divisionId: Number(keys[0]), rawText: pendingBulkDivs[keys[0]] }
+    });
+    pendingBulkDivs = null;
+    $("bulkImportPreview").classList.add("hidden");
+    await refreshMeta();
+    await loadDivision();
+    await loadChangelog();
+    notice(`Published ${keys.length} division(s) as v${nextVer}!`);
+  });
 
   $("divSelect").addEventListener("change", loadDivision);
   $("loadDivBtn").addEventListener("click", loadDivision);
