@@ -55,6 +55,7 @@
         <button class="tab" data-tab="announcementsTab">Announcements</button>
         <button class="tab" data-tab="assignmentsTab">Class Assignments</button>
         <button class="tab" data-tab="resourcesTab">Shared Resources</button>
+        <button class="tab" data-tab="usageTab">Usage Logs</button>
       </div>
 
       <!-- 1. Timetable Tab -->
@@ -277,6 +278,27 @@
         <table>
           <thead><tr><th>Resource ID</th><th>Reason</th><th>Action</th></tr></thead>
           <tbody id="reportsListBody"></tbody>
+        </table>
+      </section>
+
+      <!-- 8. Usage Logs Tab -->
+      <section id="usageTab" class="card tab-panel hidden">
+        <div class="row" style="justify-content:space-between;">
+          <div>
+            <h2 style="margin-bottom:4px;">App Usage Logs</h2>
+            <div class="muted" id="usageSummary">Loading...</div>
+          </div>
+          <div class="row">
+            <button id="exportUsageCsvBtn" class="secondary">Export CSV</button>
+            <button id="loadUsageBtn" class="secondary">Refresh</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div class="col"><input id="usageSearch" placeholder="Filter by roll no or batch (e.g. 10826 or B8)" /></div>
+        </div>
+        <table>
+          <thead><tr><th>Roll No</th><th>Batch</th><th>Div</th><th>Opens</th><th>Last Opened</th><th>Version</th></tr></thead>
+          <tbody id="usageListBody"></tbody>
         </table>
       </section>
     </div>

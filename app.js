@@ -133,7 +133,10 @@ if (!cfg.apiKey || !cfg.projectId) {
     await loadChangelog();
     await loadAnnouncements();
     await loadAssignments();
-    if (isAdminUser) await loadResources();
+    if (isAdminUser) {
+      await loadResources();
+      await loadUsageLogs();
+    }
   });
 
   async function refreshMeta() {
@@ -651,4 +654,44 @@ if (!cfg.apiKey || !cfg.projectId) {
     });
   }
   $("loadResBtn").addEventListener("click", loadResources);
+
+  // Usage Logs
+  let cachedUsage = [];
+  function renderUsageLogs() {
+    const q = $("usageSearch").value.trim().toLowerCase();
+    const filtered = cachedUsage.filter((u) =>
+      !q || String(u.rollNo).toLowerCase().includes(q) || String(u.batch).toLowerCase().includes(q)
+    );
+    const totalOpens = cachedUsage.reduce((acc, u) => acc + (u.openCount || 0), 0);
+    $("usageSummary").textContent = `${cachedUsage.length} unique roll number(s) · ${totalOpens} total open(s)`;
+    const body = $("usageListBody");
+    body.innerHTML = "";
+    filtered.forEach((u) => {
+      const tr = document.createElement("tr");
+      const last = u.lastOpenedAt?.toDate ? u.lastOpenedAt.toDate().toLocaleString() : "-";
+      tr.innerHTML = `<td><strong>${u.rollNo}</strong></td><td>${u.batch}</td><td>FY-${u.division}</td><td>${u.openCount}</td><td>${last}</td><td>${u.appVersion || "-"}</td>`;
+      body.appendChild(tr);
+    });
+  }
+
+  async function loadUsageLogs() {
+    const snaps = await getDocs(query(collection(db, "usage_logs"), orderBy("lastOpenedAt", "desc"), limit(500)));
+    cachedUsage = snaps.docs.map((s) => s.data());
+    renderUsageLogs();
+  }
+
+  $("loadUsageBtn").addEventListener("click", loadUsageLogs);
+  $("usageSearch").addEventListener("input", renderUsageLogs);
+  $("exportUsageCsvBtn").addEventListener("click", () => {
+    const rows = [["RollNo", "Batch", "Division", "Opens", "LastOpened", "AppVersion"]];
+    cachedUsage.forEach((u) => {
+      const last = u.lastOpenedAt?.toDate ? u.lastOpenedAt.toDate().toISOString() : "";
+      rows.push([u.rollNo, u.batch, u.division, u.openCount, last, u.appVersion || ""]);
+    });
+    const csv = rows.map((r) => r.join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    a.download = "pict_usage_logs.csv";
+    a.click();
+  });
 }
