@@ -156,6 +156,9 @@ if (!cfg.apiKey || !cfg.projectId) {
     if (!lines.some((l) => l.startsWith("T "))) {
       return `Division ${expectedId} has no course/teacher lines (missing 'T ' lines)`;
     }
+    if (!lines.some((l) => /^(MON|TUE|WED|THU|FRI)\s/.test(l))) {
+      return `Division ${expectedId} has no weekday classes (MON-FRI)`;
+    }
     const timeRx = /^([01]\d|2[0-3])[0-5]\d$/;
     const days = new Set(["MON", "TUE", "WED", "THU", "FRI", "SAT"]);
     for (const l of lines) {
