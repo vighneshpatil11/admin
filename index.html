@@ -56,6 +56,7 @@
         <button class="tab" data-tab="assignmentsTab">Class Assignments</button>
         <button class="tab" data-tab="resourcesTab">Shared Resources</button>
         <button class="tab" data-tab="usageTab">Usage Logs</button>
+        <button class="tab" data-tab="appUpdateTab">App Update</button>
       </div>
 
       <!-- 1. Timetable Tab -->
@@ -300,6 +301,28 @@
           <thead><tr><th>Roll No</th><th>Batch</th><th>Div</th><th>Opens</th><th>Last Opened</th><th>Version</th></tr></thead>
           <tbody id="usageListBody"></tbody>
         </table>
+      </section>
+
+      <!-- 9. App Update Tab -->
+      <section id="appUpdateTab" class="card tab-panel hidden">
+        <h2>Optional App Update Request</h2>
+        <p class="muted">Users with an older versionCode see a dismissible update prompt with your download link (never forced).</p>
+        <div class="row">
+          <div class="col"><label>Latest Version Code (current is 5)</label><input id="updCode" type="number" value="6" /></div>
+          <div class="col"><label>Latest Version Name</label><input id="updName" placeholder="e.g. 3.1" /></div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="col"><label>Download Link (GitHub Release / APK URL)</label><input id="updUrl" placeholder="https://github.com/..." /></div>
+        </div>
+        <label style="margin-top:8px;">Update Message</label>
+        <textarea id="updMsg" style="min-height:80px;" placeholder="What's new in this version..."></textarea>
+        <div class="row" style="margin-top:10px;">
+          <label><input id="updEnabled" type="checkbox" style="width:auto;" checked /> Enable update prompt</label>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <button id="loadUpdBtn" class="secondary">Reload</button>
+          <button id="saveUpdBtn">Publish Update Request</button>
+        </div>
       </section>
     </div>
   </div>

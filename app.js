@@ -136,6 +136,7 @@ if (!cfg.apiKey || !cfg.projectId) {
     if (isAdminUser) {
       await loadResources();
       await loadUsageLogs();
+      await loadAppUpdate();
     }
   });
 
@@ -684,10 +685,43 @@ if (!cfg.apiKey || !cfg.projectId) {
   }
 
   async function loadUsageLogs() {
-    const snaps = await getDocs(query(collection(db, "usage_logs"), orderBy("lastOpenedAt", "desc"), limit(500)));
-    cachedUsage = snaps.docs.map((s) => s.data());
-    renderUsageLogs();
+    try {
+      const snaps = await getDocs(query(collection(db, "usage_logs"), orderBy("lastOpenedAt", "desc"), limit(500)));
+      cachedUsage = snaps.docs.map((s) => s.data());
+      renderUsageLogs();
+    } catch (e) {
+      $("usageSummary").textContent = `Error loading usage logs: ${e.message}`;
+    }
   }
+
+  // Optional App Update Request
+  async function loadAppUpdate() {
+    const snap = await getDoc(doc(db, "timetable", "app_update"));
+    if (!snap.exists()) return;
+    const d = snap.data();
+    $("updCode").value = d.latestVersionCode ?? 6;
+    $("updName").value = d.latestVersionName || "";
+    $("updUrl").value = d.downloadUrl || "";
+    $("updMsg").value = d.message || "";
+    $("updEnabled").checked = d.enabled !== false;
+  }
+  $("loadUpdBtn").addEventListener("click", loadAppUpdate);
+  $("saveUpdBtn").addEventListener("click", async () => {
+    const code = Number($("updCode").value);
+    const name = $("updName").value.trim();
+    const url = $("updUrl").value.trim();
+    const msg = $("updMsg").value.trim();
+    if (!code || !name || !url) return notice("Enter version code, version name, and download link.", true);
+    await setDoc(doc(db, "timetable", "app_update"), {
+      latestVersionCode: code,
+      latestVersionName: name,
+      downloadUrl: url,
+      message: msg,
+      enabled: $("updEnabled").checked,
+      updatedAt: serverTimestamp()
+    });
+    notice(`Published optional update request for v${name} (code ${code}).`);
+  });
 
   $("loadUsageBtn").addEventListener("click", loadUsageLogs);
   $("usageSearch").addEventListener("input", renderUsageLogs);
