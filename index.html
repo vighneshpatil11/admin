@@ -257,7 +257,13 @@
           <div class="col"><label>Target Value</label><input id="asgTargetValue" placeholder="8 or B8" /></div>
           <div class="col"><label>Description</label><input id="asgDesc" placeholder="Submission instructions..." /></div>
         </div>
-        <button id="publishAsgBtn" style="margin-top:10px;">Publish Assignment</button>
+        <div class="row" style="margin-top:10px;">
+          <button id="publishAsgBtn">Publish Assignment</button>
+          <label style="margin:0;cursor:pointer;">
+            <span class="tab" style="display:inline-block;padding:8px 12px;">Bulk Import Assignments (.json)</span>
+            <input id="importAsgJson" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
         <h3 style="margin-top:18px;">Published Assignments</h3>
         <table>
           <thead><tr><th>Title</th><th>Subject</th><th>Target</th><th>Deadline</th><th>Action</th></tr></thead>

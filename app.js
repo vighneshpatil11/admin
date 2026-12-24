@@ -627,6 +627,38 @@ if (!cfg.apiKey || !cfg.projectId) {
     notice("Class assignment published!");
   });
 
+  $("importAsgJson").addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const arr = JSON.parse(await file.text());
+      if (!Array.isArray(arr) || arr.length === 0) throw new Error("Expected a non-empty JSON array.");
+      if (!confirm(`Publish ${arr.length} class assignments from ${file.name}?`)) return;
+      let count = 0;
+      for (const item of arr) {
+        if (!item.title || !item.subject || !item.deadlineEpochMs) continue;
+        await addDoc(collection(db, "class_assignments"), {
+          title: String(item.title).slice(0, 120),
+          subject: String(item.subject).toUpperCase().slice(0, 16),
+          description: String(item.description || "").slice(0, 2000),
+          deadlineEpochMs: Number(item.deadlineEpochMs),
+          targetType: item.targetType || "all",
+          targetValue: item.targetValue || null,
+          deleted: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          createdBy: auth.currentUser.email
+        });
+        count++;
+      }
+      await loadAssignments();
+      notice(`Published ${count} class assignments from ${file.name}!`);
+    } catch (err) {
+      notice(`Assignment import failed: ${err.message}`, true);
+    }
+    e.target.value = "";
+  });
+
   // Shared Resources Moderation
   async function loadResources() {
     const snaps = await getDocs(query(collection(db, "shared_resources"), orderBy("createdAt", "desc"), limit(50)));
