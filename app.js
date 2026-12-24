@@ -359,6 +359,34 @@ if (!cfg.apiKey || !cfg.projectId) {
       const parsed = {};
       if (file.name.endsWith(".json")) {
         const obj = JSON.parse(text);
+        if (Array.isArray(obj)) {
+          if (obj.length === 0) throw new Error("Empty JSON array.");
+          if (!confirm(`Detected ${obj.length} class assignments in ${file.name}. Publish them to Class Assignments?`)) {
+            e.target.value = "";
+            return;
+          }
+          let count = 0;
+          for (const item of obj) {
+            if (!item.title || !item.subject || !item.deadlineEpochMs) continue;
+            await addDoc(collection(db, "class_assignments"), {
+              title: String(item.title).slice(0, 120),
+              subject: String(item.subject).toUpperCase().slice(0, 16),
+              description: String(item.description || "").slice(0, 2000),
+              deadlineEpochMs: Number(item.deadlineEpochMs),
+              targetType: item.targetType || "all",
+              targetValue: item.targetValue || null,
+              deleted: false,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+              createdBy: auth.currentUser.email
+            });
+            count++;
+          }
+          await loadAssignments();
+          notice(`Published ${count} class assignments from ${file.name}!`);
+          e.target.value = "";
+          return;
+        }
         for (const [k, v] of Object.entries(obj)) {
           const id = Number(k);
           if (id >= 1 && id <= 13 && typeof v === "string") {
